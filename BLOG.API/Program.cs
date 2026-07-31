@@ -15,6 +15,36 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy.AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.SetIsOriginAllowed(origin =>
+            {
+                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                {
+                    return false;
+                }
+
+                return uri.Host is "localhost" or "127.0.0.1";
+            });
+        }
+        else
+        {
+            var allowedOrigin = builder.Configuration["Cors:AllowedOrigin"]
+                ?? throw new InvalidOperationException(
+                    "Cors:AllowedOrigin is not configured.");
+
+            policy.WithOrigins(allowedOrigin);
+        }
+    });
+});
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -81,26 +111,11 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 
-    app.UseSwagger();
-    app.UseSwaggerUI();
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
-
-var allowedOrigin = builder.Configuration["Cors:AllowedOrigin"] ?? "https://localhost:4200";
-
-
-app.UseCors(options =>
-{
-
-    options.AllowAnyHeader();
-
-    options.WithOrigins(allowedOrigin);
-
-    options.AllowAnyMethod();
-
-    options.AllowCredentials();
-
-});
+app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
